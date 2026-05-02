@@ -109,10 +109,10 @@ class RoleBasedAccessMiddleware(BaseHTTPMiddleware):
 
 
 def create_test_token(user_id: str, role: UserRole, email: str = None, name: str = None) -> str:
-    from datetime import datetime, timedelta
+    from datetime import datetime, timedelta, timezone
     from jose import jwt
     
-    expire = datetime.utcnow() + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode = {
         "sub": user_id,
         "role": role.value,
