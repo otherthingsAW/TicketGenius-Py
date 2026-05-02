@@ -1,8 +1,10 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Literal
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env")
+    
     APP_NAME: str = "TicketGenius-Py"
     VERSION: str = "1.0.0"
     DEBUG: bool = True
@@ -16,9 +18,6 @@ class Settings(BaseSettings):
     
     C_END_PREFIX: str = "/api/c"
     B_END_PREFIX: str = "/api/b"
-
-    class Config:
-        env_file = ".env"
 
 
 settings = Settings()

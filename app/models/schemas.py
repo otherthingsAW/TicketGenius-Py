@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional
 from datetime import datetime
 from enum import Enum
@@ -25,6 +25,8 @@ class TicketCreate(BaseModel):
 
 
 class TicketResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     id: str
     title: str
     description: str
@@ -34,9 +36,6 @@ class TicketResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     assigned_agent_id: Optional[str] = None
-
-    class Config:
-        from_attributes = True
 
 
 class TicketUpdate(BaseModel):
