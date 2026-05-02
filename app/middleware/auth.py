@@ -19,10 +19,6 @@ class RoleBasedAccessMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: StarletteRequest, call_next: Callable[[StarletteRequest], Awaitable]):
         path = request.url.path
         
-        if self._is_public_route(path):
-            response = await call_next(request)
-            return response
-        
         if not self._is_api_route(path):
             response = await call_next(request)
             return response
@@ -61,9 +57,6 @@ class RoleBasedAccessMiddleware(BaseHTTPMiddleware):
         
         response = await call_next(request)
         return response
-
-    def _is_public_route(self, path: str) -> bool:
-        return path.endswith("/health") or path == "/" or path == "/docs" or path == "/health"
 
     def _is_api_route(self, path: str) -> bool:
         return path.startswith(self.c_end_prefix) or path.startswith(self.b_end_prefix) or path.startswith(self.ai_end_prefix)

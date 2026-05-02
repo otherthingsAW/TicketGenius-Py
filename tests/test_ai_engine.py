@@ -1,6 +1,6 @@
 import pytest
 import json
-from unittest.mock import AsyncMock, patch
+from unittest.mock import MagicMock, AsyncMock, patch
 from httpx import AsyncClient
 from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -467,7 +467,10 @@ class TestAIRoutes:
     @pytest.mark.asyncio
     async def test_ai_health_check(self):
         async with AsyncClient(app=app, base_url="http://test") as client:
-            response = await client.get(f"{settings.AI_END_PREFIX}/health")
+            response = await client.get(
+                f"{settings.AI_END_PREFIX}/health",
+                headers=get_agent_headers()
+            )
             
             assert response.status_code == status.HTTP_200_OK
             data = response.json()
