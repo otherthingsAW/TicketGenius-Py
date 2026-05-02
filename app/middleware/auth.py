@@ -14,6 +14,7 @@ class RoleBasedAccessMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.c_end_prefix = settings.C_END_PREFIX
         self.b_end_prefix = settings.B_END_PREFIX
+        self.ai_end_prefix = settings.AI_END_PREFIX
 
     async def dispatch(self, request: StarletteRequest, call_next: Callable[[StarletteRequest], Awaitable]):
         path = request.url.path
@@ -44,17 +45,30 @@ class RoleBasedAccessMiddleware(BaseHTTPMiddleware):
             response = await call_next(request)
             return response
         
+        if self._is_ai_end_route(path):
+            if user_info is None:
+                return self._forbidden_response("Authentication required")
+            if user_info.role != UserRole.AGENT:
+                return self._forbidden_response("Agent access only for AI analysis")
+            
+            request.state.current_user = user_info
+            response = await call_next(request)
+            return response
+        
         response = await call_next(request)
         return response
 
     def _is_api_route(self, path: str) -> bool:
-        return path.startswith(self.c_end_prefix) or path.startswith(self.b_end_prefix)
+        return path.startswith(self.c_end_prefix) or path.startswith(self.b_end_prefix) or path.startswith(self.ai_end_prefix)
 
     def _is_c_end_route(self, path: str) -> bool:
         return path.startswith(self.c_end_prefix)
 
     def _is_b_end_route(self, path: str) -> bool:
         return path.startswith(self.b_end_prefix)
+
+    def _is_ai_end_route(self, path: str) -> bool:
+        return path.startswith(self.ai_end_prefix)
 
     def _forbidden_response(self, detail: str) -> JSONResponse:
         return JSONResponse(

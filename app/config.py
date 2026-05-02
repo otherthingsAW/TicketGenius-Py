@@ -18,9 +18,21 @@ class Settings(BaseSettings):
     
     C_END_PREFIX: str = "/api/c"
     B_END_PREFIX: str = "/api/b"
+    AI_END_PREFIX: str = "/api/ai"
     
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/ticketgenius"
     TEST_DATABASE_URL: Optional[str] = None
+    
+    SILICONFLOW_API_KEY: str = ""
+    SILICONFLOW_BASE_URL: str = "https://api.siliconflow.cn/v1"
+    SILICONFLOW_MODEL: str = "deepseek-ai/DeepSeek-V2.5"
+    SILICONFLOW_TIMEOUT: int = 30
+    SILICONFLOW_MAX_TOKENS: int = 1024
+    SILICONFLOW_TEMPERATURE: float = 0.1
+    
+    AI_ANALYSIS_ENABLED: bool = True
+    AI_ANALYSIS_RETRY_COUNT: int = 3
+    AI_ANALYSIS_RETRY_DELAY: float = 1.0
 
 
 settings = Settings()

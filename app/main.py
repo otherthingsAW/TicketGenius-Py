@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 
 from .config import settings
 from .middleware.auth import RoleBasedAccessMiddleware
-from .routers import customer, agent
+from .routers import customer, agent, ai
 
 
 @asynccontextmanager
@@ -14,6 +14,7 @@ async def lifespan(app: FastAPI):
     print(f"Debug mode: {settings.DEBUG}")
     print(f"C-End prefix: {settings.C_END_PREFIX}")
     print(f"B-End prefix: {settings.B_END_PREFIX}")
+    print(f"AI-End prefix: {settings.AI_END_PREFIX}")
     yield
     print(f"Shutting down {settings.APP_NAME}")
 
@@ -50,6 +51,11 @@ app.include_router(
     prefix=settings.B_END_PREFIX
 )
 
+app.include_router(
+    ai.router,
+    prefix=settings.AI_END_PREFIX
+)
+
 
 @app.get("/")
 async def root():
@@ -59,6 +65,7 @@ async def root():
         "endpoints": {
             "customer": f"{settings.C_END_PREFIX}",
             "agent": f"{settings.B_END_PREFIX}",
+            "ai": f"{settings.AI_END_PREFIX}",
             "docs": "/docs",
             "health": "/health"
         },
