@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from typing import Literal
+from typing import Literal, Optional
 
 
 class Settings(BaseSettings):
@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     
     C_END_PREFIX: str = "/api/c"
     B_END_PREFIX: str = "/api/b"
+    
+    DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/ticketgenius"
+    TEST_DATABASE_URL: Optional[str] = None
 
 
 settings = Settings()

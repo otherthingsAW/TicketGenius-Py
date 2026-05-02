@@ -132,3 +132,15 @@ logs/
 # Local config
 .env.local
 .env.*.local
+
+# PostgreSQL / Database
+*.db
+*.sqlite
+
+# Alembic migrations environment (if using env-specific)
+alembic.ini.bak
+alembic/versions/*.py.bak
+
+# IDE specific
+*.pem
+*.key

@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional
+from typing import Optional, Dict, Any
 from datetime import datetime
 from enum import Enum
 
@@ -16,6 +16,22 @@ class TicketPriority(str, Enum):
     MEDIUM = "medium"
     HIGH = "high"
     URGENT = "urgent"
+
+
+class SentimentLabel(str, Enum):
+    POSITIVE = "positive"
+    NEUTRAL = "neutral"
+    NEGATIVE = "negative"
+    UNKNOWN = "unknown"
+
+
+class CategoryLabel(str, Enum):
+    BILLING = "billing"
+    TECHNICAL = "technical"
+    PRODUCT = "product"
+    ACCOUNT = "account"
+    FEEDBACK = "feedback"
+    OTHER = "other"
 
 
 class TicketCreate(BaseModel):
@@ -36,6 +52,15 @@ class TicketResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     assigned_agent_id: Optional[str] = None
+    
+    sentiment_label: Optional[SentimentLabel] = None
+    sentiment_score: Optional[float] = None
+    category_label: Optional[CategoryLabel] = None
+    category_confidence: Optional[float] = None
+    ai_analysis: Optional[Dict[str, Any]] = None
+    
+    resolved_at: Optional[datetime] = None
+    closed_at: Optional[datetime] = None
 
 
 class TicketUpdate(BaseModel):
@@ -54,3 +79,25 @@ class UserInfo(BaseModel):
     role: UserRole
     email: Optional[str] = None
     name: Optional[str] = None
+
+
+class TicketTransitionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
+    id: str
+    ticket_id: str
+    from_status: TicketStatus
+    to_status: TicketStatus
+    actor_id: str
+    actor_role: str
+    reason: Optional[str] = None
+    metadata_: Optional[Dict[str, Any]] = Field(None, alias="metadata")
+    created_at: datetime
+
+
+class AIAnalysisUpdate(BaseModel):
+    sentiment_label: Optional[SentimentLabel] = None
+    sentiment_score: Optional[float] = Field(None, ge=0.0, le=1.0)
+    category_label: Optional[CategoryLabel] = None
+    category_confidence: Optional[float] = Field(None, ge=0.0, le=1.0)
+    ai_analysis: Optional[Dict[str, Any]] = None
