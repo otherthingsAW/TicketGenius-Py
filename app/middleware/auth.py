@@ -5,7 +5,8 @@ from starlette.requests import Request as StarletteRequest
 from jose import JWTError, jwt
 from typing import Optional, Callable, Awaitable
 from ..config import settings
-from ..models.schemas import UserInfo, UserRole
+from ..models.schemas import UserInfo
+from ..models.enums import UserRole
 
 
 class RoleBasedAccessMiddleware(BaseHTTPMiddleware):

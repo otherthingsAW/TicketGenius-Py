@@ -1,37 +1,14 @@
 from pydantic import BaseModel, Field, ConfigDict
 from typing import Optional, Dict, Any
 from datetime import datetime
-from enum import Enum
 
-
-class TicketStatus(str, Enum):
-    OPEN = "open"
-    IN_PROGRESS = "in_progress"
-    RESOLVED = "resolved"
-    CLOSED = "closed"
-
-
-class TicketPriority(str, Enum):
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    URGENT = "urgent"
-
-
-class SentimentLabel(str, Enum):
-    POSITIVE = "positive"
-    NEUTRAL = "neutral"
-    NEGATIVE = "negative"
-    UNKNOWN = "unknown"
-
-
-class CategoryLabel(str, Enum):
-    BILLING = "billing"
-    TECHNICAL = "technical"
-    PRODUCT = "product"
-    ACCOUNT = "account"
-    FEEDBACK = "feedback"
-    OTHER = "other"
+from .enums import (
+    TicketStatus,
+    TicketPriority,
+    SentimentLabel,
+    CategoryLabel,
+    UserRole
+)
 
 
 class TicketCreate(BaseModel):
@@ -67,11 +44,6 @@ class TicketUpdate(BaseModel):
     status: Optional[TicketStatus] = None
     priority: Optional[TicketPriority] = None
     assigned_agent_id: Optional[str] = None
-
-
-class UserRole(str, Enum):
-    CUSTOMER = "customer"
-    AGENT = "agent"
 
 
 class UserInfo(BaseModel):

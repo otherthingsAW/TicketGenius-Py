@@ -9,12 +9,11 @@ from ..database import get_db
 from ..models.schemas import (
     TicketResponse, 
     TicketUpdate, 
-    TicketStatus,
-    TicketPriority,
     UserInfo,
     TicketTransitionResponse,
     AIAnalysisUpdate
 )
+from ..models.enums import TicketStatus, TicketPriority
 from ..models.models import Ticket, TicketTransition
 from ..services.state_machine import TicketStateMachine
 

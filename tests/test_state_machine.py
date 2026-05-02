@@ -7,7 +7,7 @@ from sqlalchemy.pool import StaticPool
 from app.main import app
 from app.config import settings
 from app.database import Base, get_db
-from app.models.schemas import TicketStatus, UserRole, TicketPriority
+from app.models.enums import TicketStatus, UserRole, TicketPriority
 from app.models.models import Ticket, TicketTransition
 from app.services.state_machine import (
     TicketStateMachine,

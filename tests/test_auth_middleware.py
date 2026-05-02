@@ -5,7 +5,7 @@ from fastapi import status
 from app.main import app
 from app.config import settings
 from app.middleware.auth import create_test_token
-from app.models.schemas import UserRole
+from app.models.enums import UserRole
 
 
 def get_customer_headers():

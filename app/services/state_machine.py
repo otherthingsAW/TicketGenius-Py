@@ -1,12 +1,13 @@
 from typing import Dict, Set, Optional, Any, List
 from dataclasses import dataclass
-from datetime import datetime, UTC
+from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from sqlalchemy.orm import selectinload
 
-from ..models.models import Ticket, TicketTransition, TicketStatus, UserRole
+from ..models.models import Ticket, TicketTransition
+from ..models.enums import TicketStatus, UserRole
 
 
 STATE_TRANSITIONS: Dict[TicketStatus, Set[TicketStatus]] = {
@@ -104,7 +105,7 @@ class TicketStateMachine:
         ticket: Ticket,
         new_status: TicketStatus
     ):
-        now = datetime.now(UTC)
+        now = datetime.now(timezone.utc)
         ticket.updated_at = now
         
         if new_status == TicketStatus.RESOLVED:

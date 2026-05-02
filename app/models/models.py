@@ -1,25 +1,18 @@
-from sqlalchemy import Column, String, Text, DateTime, Enum, ForeignKey, Float, JSON
+from sqlalchemy import Column, String, Text, DateTime, Enum as SQLEnum, ForeignKey, Float, JSON
 from sqlalchemy.orm import relationship
-from datetime import datetime, UTC
+from datetime import datetime, timezone
 import uuid
 from ..database import Base
-from ..models.schemas import TicketStatus, TicketPriority
+from .enums import (
+    TicketStatus,
+    TicketPriority,
+    SentimentLabel,
+    CategoryLabel
+)
 
 
-class SentimentLabel(str, Enum):
-    POSITIVE = "positive"
-    NEUTRAL = "neutral"
-    NEGATIVE = "negative"
-    UNKNOWN = "unknown"
-
-
-class CategoryLabel(str, Enum):
-    BILLING = "billing"
-    TECHNICAL = "technical"
-    PRODUCT = "product"
-    ACCOUNT = "account"
-    FEEDBACK = "feedback"
-    OTHER = "other"
+def utc_now():
+    return datetime.now(timezone.utc)
 
 
 class Ticket(Base):
@@ -28,22 +21,22 @@ class Ticket(Base):
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     title = Column(String(100), nullable=False)
     description = Column(Text, nullable=False)
-    status = Column(Enum(TicketStatus), default=TicketStatus.OPEN, nullable=False, index=True)
-    priority = Column(Enum(TicketPriority), default=TicketPriority.MEDIUM, nullable=False, index=True)
+    status = Column(SQLEnum(TicketStatus), default=TicketStatus.OPEN, nullable=False, index=True)
+    priority = Column(SQLEnum(TicketPriority), default=TicketPriority.MEDIUM, nullable=False, index=True)
     
     customer_id = Column(String, nullable=False, index=True)
     assigned_agent_id = Column(String, nullable=True, index=True)
     
-    sentiment_label = Column(Enum(SentimentLabel), default=SentimentLabel.UNKNOWN, nullable=True)
+    sentiment_label = Column(SQLEnum(SentimentLabel), default=SentimentLabel.UNKNOWN, nullable=True)
     sentiment_score = Column(Float, default=0.0, nullable=True)
     
-    category_label = Column(Enum(CategoryLabel), default=CategoryLabel.OTHER, nullable=True)
+    category_label = Column(SQLEnum(CategoryLabel), default=CategoryLabel.OTHER, nullable=True)
     category_confidence = Column(Float, default=0.0, nullable=True)
     
     ai_analysis = Column(JSON, nullable=True)
     
-    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False, index=True)
-    updated_at = Column(DateTime, default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC), nullable=False)
+    created_at = Column(DateTime, default=utc_now, nullable=False, index=True)
+    updated_at = Column(DateTime, default=utc_now, onupdate=utc_now, nullable=False)
     resolved_at = Column(DateTime, nullable=True)
     closed_at = Column(DateTime, nullable=True)
 
@@ -56,8 +49,8 @@ class TicketTransition(Base):
     id = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     ticket_id = Column(String, ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False, index=True)
     
-    from_status = Column(Enum(TicketStatus), nullable=False)
-    to_status = Column(Enum(TicketStatus), nullable=False)
+    from_status = Column(SQLEnum(TicketStatus), nullable=False)
+    to_status = Column(SQLEnum(TicketStatus), nullable=False)
     
     actor_id = Column(String, nullable=False, index=True)
     actor_role = Column(String, nullable=False)
@@ -65,6 +58,6 @@ class TicketTransition(Base):
     reason = Column(Text, nullable=True)
     metadata_ = Column("metadata", JSON, nullable=True)
     
-    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False, index=True)
+    created_at = Column(DateTime, default=utc_now, nullable=False, index=True)
 
     ticket = relationship("Ticket", back_populates="transitions")
