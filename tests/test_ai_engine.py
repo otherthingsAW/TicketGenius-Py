@@ -70,20 +70,6 @@ VALID_LLM_RESPONSE = {
 }
 
 
-@pytest.fixture
-def mock_ai_config():
-    original_key = settings.SILICONFLOW_API_KEY
-    original_enabled = settings.AI_ANALYSIS_ENABLED
-    
-    settings.SILICONFLOW_API_KEY = "test-api-key-12345"
-    settings.AI_ANALYSIS_ENABLED = True
-    
-    yield
-    
-    settings.SILICONFLOW_API_KEY = original_key
-    settings.AI_ANALYSIS_ENABLED = original_enabled
-
-
 class TestLLMClient:
 
     @pytest.mark.asyncio
@@ -479,7 +465,7 @@ class TestAIRoutes:
             assert "model" in data
     
     @pytest.mark.asyncio
-    async def test_ai_config_endpoint(self, mock_ai_config):
+    async def test_ai_config_endpoint(self):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.get(
                 f"{settings.AI_END_PREFIX}/config",
@@ -494,7 +480,7 @@ class TestAIRoutes:
             assert "max_tokens" in data
     
     @pytest.mark.asyncio
-    async def test_customer_cannot_access_ai_endpoints(self, mock_ai_config):
+    async def test_customer_cannot_access_ai_endpoints(self):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.get(
                 f"{settings.AI_END_PREFIX}/config",
@@ -518,7 +504,7 @@ class TestAIRoutes:
     
     @pytest.mark.asyncio
     @patch('app.routers.ai.TicketAnalyzer')
-    async def test_analyze_text_endpoint(self, mock_analyzer_class, mock_ai_config):
+    async def test_analyze_text_endpoint(self, mock_analyzer_class):
         mock_analyzer = MagicMock()
         mock_analyzer.analyze = AsyncMock(return_value=TicketAnalysisResult(
             success=True,
@@ -548,7 +534,7 @@ class TestAIRoutes:
     
     @pytest.mark.asyncio
     @patch('app.routers.ai.TicketAnalyzer')
-    async def test_analyze_ticket_endpoint(self, mock_analyzer_class, mock_ai_config):
+    async def test_analyze_ticket_endpoint(self, mock_analyzer_class):
         mock_analyzer = MagicMock()
         mock_analyzer.analyze = AsyncMock(return_value=TicketAnalysisResult(
             success=True,
@@ -583,7 +569,7 @@ class TestAIRoutes:
             assert data["category_label"] == "billing"
     
     @pytest.mark.asyncio
-    async def test_analyze_ticket_not_found(self, mock_ai_config):
+    async def test_analyze_ticket_not_found(self):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.post(
                 f"{settings.AI_END_PREFIX}/tickets/non-existent-id/analyze",
@@ -593,7 +579,7 @@ class TestAIRoutes:
             assert response.status_code == status.HTTP_404_NOT_FOUND
     
     @pytest.mark.asyncio
-    async def test_update_ticket_analysis_endpoint(self, mock_ai_config):
+    async def test_update_ticket_analysis_endpoint(self):
         async with AsyncClient(app=app, base_url="http://test") as client:
             create_response = await client.post(
                 f"{settings.C_END_PREFIX}/tickets",
@@ -630,7 +616,7 @@ class TestAIRoutes:
             assert data["ai_analysis"]["manual_review"] == "Reviewed by agent"
     
     @pytest.mark.asyncio
-    async def test_update_analysis_ticket_not_found(self, mock_ai_config):
+    async def test_update_analysis_ticket_not_found(self):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.patch(
                 f"{settings.AI_END_PREFIX}/tickets/non-existent-id/analysis",

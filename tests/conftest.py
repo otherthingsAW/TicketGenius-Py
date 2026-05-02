@@ -5,6 +5,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.main import app
 from app.database import Base, get_db
+from app.config import settings
 
 
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
@@ -28,6 +29,20 @@ async def override_get_db() -> AsyncGenerator[AsyncSession, None]:
         except Exception:
             await session.rollback()
             raise
+
+
+@pytest.fixture(autouse=True)
+def mock_test_settings():
+    original_original_ai_enabled = settings.AI_ANALYSIS_ENABLED
+    original_api_key = settings.SILICONFLOW_API_KEY
+    
+    settings.AI_ANALYSIS_ENABLED = True
+    settings.SILICONFLOW_API_KEY = "test-api-key-12345"
+    
+    yield
+    
+    settings.AI_ANALYSIS_ENABLED = original_original_ai_enabled
+    settings.SILICONFLOW_API_KEY = original_api_key
 
 
 @pytest.fixture(autouse=True)
