@@ -301,24 +301,26 @@ async def get_dashboard_stats(
     
     status_query = select(Ticket.status, func.count(Ticket.id)).group_by(Ticket.status)
     status_result = await db.execute(status_query)
-    status_counts = dict(status_result.all())
+    status_rows = status_result.all()
+    status_counts = {row[0].value if hasattr(row[0], 'value') else row[0]: row[1] for row in status_rows}
     
     stats["by_status"] = {
-        "open": status_counts.get(TicketStatus.OPEN, 0),
-        "in_progress": status_counts.get(TicketStatus.IN_PROGRESS, 0),
-        "resolved": status_counts.get(TicketStatus.RESOLVED, 0),
-        "closed": status_counts.get(TicketStatus.CLOSED, 0)
+        "open": status_counts.get("open", 0),
+        "in_progress": status_counts.get("in_progress", 0),
+        "resolved": status_counts.get("resolved", 0),
+        "closed": status_counts.get("closed", 0)
     }
     
     priority_query = select(Ticket.priority, func.count(Ticket.id)).group_by(Ticket.priority)
     priority_result = await db.execute(priority_query)
-    priority_counts = dict(priority_result.all())
+    priority_rows = priority_result.all()
+    priority_counts = {row[0].value if hasattr(row[0], 'value') else row[0]: row[1] for row in priority_rows}
     
     stats["by_priority"] = {
-        "low": priority_counts.get(TicketPriority.LOW, 0),
-        "medium": priority_counts.get(TicketPriority.MEDIUM, 0),
-        "high": priority_counts.get(TicketPriority.HIGH, 0),
-        "urgent": priority_counts.get(TicketPriority.URGENT, 0)
+        "low": priority_counts.get("low", 0),
+        "medium": priority_counts.get("medium", 0),
+        "high": priority_counts.get("high", 0),
+        "urgent": priority_counts.get("urgent", 0)
     }
     
     assigned_query = select(func.count(Ticket.id)).where(
