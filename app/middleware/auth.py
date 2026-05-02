@@ -4,8 +4,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request as StarletteRequest
 from jose import JWTError, jwt
 from typing import Optional, Callable, Awaitable
-from app.config import settings
-from app.models.schemas import UserInfo, UserRole
+from ..config import settings
+from ..models.schemas import UserInfo, UserRole
 
 
 class RoleBasedAccessMiddleware(BaseHTTPMiddleware):

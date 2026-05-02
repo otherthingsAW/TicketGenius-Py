@@ -3,9 +3,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
 
-from app.config import settings
-from app.middleware.auth import RoleBasedAccessMiddleware
-from app.routers import customer, agent
+from .config import settings
+from .middleware.auth import RoleBasedAccessMiddleware
+from .routers import customer, agent
 
 
 @asynccontextmanager

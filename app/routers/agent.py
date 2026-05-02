@@ -1,14 +1,14 @@
 from fastapi import APIRouter, Request, HTTPException, status, Query
 from typing import List, Optional
 from datetime import datetime
-from app.models.schemas import (
+from ..models.schemas import (
     TicketResponse, 
     TicketUpdate, 
     TicketStatus,
     TicketPriority,
     UserInfo
 )
-from app.routers.customer import mock_tickets_db
+from .customer import mock_tickets_db
 
 router = APIRouter(tags=["Agent"])
 

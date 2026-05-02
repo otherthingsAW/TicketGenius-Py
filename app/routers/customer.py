@@ -2,7 +2,7 @@ from fastapi import APIRouter, Request, HTTPException, status
 from typing import List
 from datetime import datetime
 from uuid import uuid4
-from app.models.schemas import (
+from ..models.schemas import (
     TicketCreate, 
     TicketResponse, 
     TicketStatus,
