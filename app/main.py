@@ -24,7 +24,7 @@ app = FastAPI(
     description="A decoupled customer support helpdesk with LLM integration",
     lifespan=lifespan,
     docs_url="/docs",
-    redoc_url="/redoc"
+    redoc_url=None
 )
 
 
@@ -59,8 +59,10 @@ async def root():
         "endpoints": {
             "customer": f"{settings.C_END_PREFIX}",
             "agent": f"{settings.B_END_PREFIX}",
-            "docs": "/docs"
-        }
+            "docs": "/docs",
+            "health": "/health"
+        },
+        "docs": "Visit /docs for interactive API documentation"
     }
 
 
