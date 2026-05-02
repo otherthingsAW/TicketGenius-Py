@@ -1,6 +1,6 @@
 import pytest
 import json
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 from httpx import AsyncClient
 from fastapi import status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,12 +70,18 @@ VALID_LLM_RESPONSE = {
 }
 
 
-class MockLLMResponse:
-    def __init__(self, success: bool, content: str = None, error: str = None, usage: dict = None):
-        self.success = success
-        self.content = content
-        self.error = error
-        self.usage = usage or {}
+@pytest.fixture
+def mock_ai_config():
+    original_key = settings.SILICONFLOW_API_KEY
+    original_enabled = settings.AI_ANALYSIS_ENABLED
+    
+    settings.SILICONFLOW_API_KEY = "test-api-key-12345"
+    settings.AI_ANALYSIS_ENABLED = True
+    
+    yield
+    
+    settings.SILICONFLOW_API_KEY = original_key
+    settings.AI_ANALYSIS_ENABLED = original_enabled
 
 
 class TestLLMClient:
@@ -99,17 +105,16 @@ class TestLLMClient:
         assert client.temperature == 0.5
     
     @pytest.mark.asyncio
-    @patch('app.services.llm_client.AsyncOpenAI')
-    async def test_chat_completion_success(self, mock_openai_class):
-        mock_client = MagicMock()
-        mock_openai_class.return_value = mock_client
+    @patch.object(LLMClient, '_get_client')
+    async def test_chat_completion_success(self, mock_get_client):
+        mock_openai_client = AsyncMock()
         
-        mock_choice = MagicMock()
+        mock_choice = AsyncMock()
         mock_choice.message.content = json.dumps(VALID_LLM_RESPONSE)
         
-        mock_response = MagicMock()
+        mock_response = AsyncMock()
         mock_response.choices = [mock_choice]
-        mock_response.usage = MagicMock(
+        mock_response.usage = AsyncMock(
             prompt_tokens=100,
             completion_tokens=50,
             total_tokens=150
@@ -119,7 +124,8 @@ class TestLLMClient:
             "choices": [{"message": {"content": json.dumps(VALID_LLM_RESPONSE)}}]
         }
         
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
+        mock_openai_client.chat.completions.create = AsyncMock(return_value=mock_response)
+        mock_get_client.return_value = mock_openai_client
         
         client = LLMClient(api_key="test_key")
         result = await client.chat_completion(
@@ -134,15 +140,15 @@ class TestLLMClient:
         await client.close()
     
     @pytest.mark.asyncio
-    @patch('app.services.llm_client.AsyncOpenAI')
-    async def test_chat_completion_no_choices(self, mock_openai_class):
-        mock_client = MagicMock()
-        mock_openai_class.return_value = mock_client
+    @patch.object(LLMClient, '_get_client')
+    async def test_chat_completion_no_choices(self, mock_get_client):
+        mock_openai_client = AsyncMock()
         
-        mock_response = MagicMock()
+        mock_response = AsyncMock()
         mock_response.choices = []
         
-        mock_client.chat.completions.create = AsyncMock(return_value=mock_response)
+        mock_openai_client.chat.completions.create = AsyncMock(return_value=mock_response)
+        mock_get_client.return_value = mock_openai_client
         
         client = LLMClient(api_key="test_key")
         result = await client.chat_completion(
@@ -155,12 +161,12 @@ class TestLLMClient:
         await client.close()
     
     @pytest.mark.asyncio
-    @patch('app.services.llm_client.AsyncOpenAI')
-    async def test_chat_completion_exception(self, mock_openai_class):
-        mock_client = MagicMock()
-        mock_openai_class.return_value = mock_client
+    @patch.object(LLMClient, '_get_client')
+    async def test_chat_completion_exception(self, mock_get_client):
+        mock_openai_client = AsyncMock()
         
-        mock_client.chat.completions.create = AsyncMock(side_effect=Exception("API Error"))
+        mock_openai_client.chat.completions.create = AsyncMock(side_effect=Exception("API Error"))
+        mock_get_client.return_value = mock_openai_client
         
         client = LLMClient(api_key="test_key")
         result = await client.chat_completion(
@@ -267,7 +273,7 @@ class TestTicketAnalyzer:
         result = analyzer._parse_llm_response(llm_response)
         
         assert result.success is False
-        assert "LLM call failed" in result.error
+        assert "LLM API call failed" in result.error
     
     def test_parse_llm_response_empty_content(self):
         analyzer = TicketAnalyzer()
@@ -470,7 +476,7 @@ class TestAIRoutes:
             assert "model" in data
     
     @pytest.mark.asyncio
-    async def test_ai_config_endpoint(self):
+    async def test_ai_config_endpoint(self, mock_ai_config):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.get(
                 f"{settings.AI_END_PREFIX}/config",
@@ -485,7 +491,7 @@ class TestAIRoutes:
             assert "max_tokens" in data
     
     @pytest.mark.asyncio
-    async def test_customer_cannot_access_ai_endpoints(self):
+    async def test_customer_cannot_access_ai_endpoints(self, mock_ai_config):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.get(
                 f"{settings.AI_END_PREFIX}/config",
@@ -508,16 +514,18 @@ class TestAIRoutes:
             assert response.status_code == status.HTTP_403_FORBIDDEN
     
     @pytest.mark.asyncio
-    @patch.object(TicketAnalyzer, 'analyze')
-    async def test_analyze_text_endpoint(self, mock_analyze):
-        mock_analyze.return_value = TicketAnalysisResult(
+    @patch('app.routers.ai.TicketAnalyzer')
+    async def test_analyze_text_endpoint(self, mock_analyzer_class, mock_ai_config):
+        mock_analyzer = MagicMock()
+        mock_analyzer.analyze = AsyncMock(return_value=TicketAnalysisResult(
             success=True,
             sentiment_label=SentimentLabel.NEGATIVE,
             sentiment_score=0.85,
             category_label=CategoryLabel.BILLING,
             category_confidence=0.92,
             ai_analysis={"summary": "Test"}
-        )
+        ))
+        mock_analyzer_class.return_value = mock_analyzer
         
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.post(
@@ -536,16 +544,18 @@ class TestAIRoutes:
             assert data["category_label"] == "billing"
     
     @pytest.mark.asyncio
-    @patch.object(TicketAnalyzer, 'analyze')
-    async def test_analyze_ticket_endpoint(self, mock_analyze):
-        mock_analyze.return_value = TicketAnalysisResult(
+    @patch('app.routers.ai.TicketAnalyzer')
+    async def test_analyze_ticket_endpoint(self, mock_analyzer_class, mock_ai_config):
+        mock_analyzer = MagicMock()
+        mock_analyzer.analyze = AsyncMock(return_value=TicketAnalysisResult(
             success=True,
             sentiment_label=SentimentLabel.NEGATIVE,
             sentiment_score=0.85,
             category_label=CategoryLabel.BILLING,
             category_confidence=0.92,
             ai_analysis={"summary": "Test"}
-        )
+        ))
+        mock_analyzer_class.return_value = mock_analyzer
         
         async with AsyncClient(app=app, base_url="http://test") as client:
             create_response = await client.post(
@@ -570,7 +580,7 @@ class TestAIRoutes:
             assert data["category_label"] == "billing"
     
     @pytest.mark.asyncio
-    async def test_analyze_ticket_not_found(self):
+    async def test_analyze_ticket_not_found(self, mock_ai_config):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.post(
                 f"{settings.AI_END_PREFIX}/tickets/non-existent-id/analyze",
@@ -580,7 +590,7 @@ class TestAIRoutes:
             assert response.status_code == status.HTTP_404_NOT_FOUND
     
     @pytest.mark.asyncio
-    async def test_update_ticket_analysis_endpoint(self):
+    async def test_update_ticket_analysis_endpoint(self, mock_ai_config):
         async with AsyncClient(app=app, base_url="http://test") as client:
             create_response = await client.post(
                 f"{settings.C_END_PREFIX}/tickets",
@@ -617,7 +627,7 @@ class TestAIRoutes:
             assert data["ai_analysis"]["manual_review"] == "Reviewed by agent"
     
     @pytest.mark.asyncio
-    async def test_update_analysis_ticket_not_found(self):
+    async def test_update_analysis_ticket_not_found(self, mock_ai_config):
         async with AsyncClient(app=app, base_url="http://test") as client:
             response = await client.patch(
                 f"{settings.AI_END_PREFIX}/tickets/non-existent-id/analysis",
