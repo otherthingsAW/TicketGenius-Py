@@ -50,9 +50,6 @@ def can_role_transition(
     from_status: TicketStatus,
     to_status: TicketStatus
 ) -> bool:
-    if from_status == to_status:
-        return True
-    
     role_transitions = ROLE_ALLOWED_TRANSITIONS.get(role, {})
     allowed_from = role_transitions.get(from_status, set())
     return to_status in allowed_from

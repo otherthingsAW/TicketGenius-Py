@@ -1,12 +1,10 @@
 import pytest
 from httpx import AsyncClient
 from fastapi import status
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.main import app
 from app.config import settings
-from app.database import Base, get_db
 from app.models.enums import TicketStatus, UserRole, TicketPriority
 from app.models.models import Ticket, TicketTransition
 from app.services.state_machine import (
@@ -17,41 +15,6 @@ from app.services.state_machine import (
     ROLE_ALLOWED_TRANSITIONS
 )
 from app.middleware.auth import create_test_token
-
-
-TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
-
-engine = create_async_engine(
-    TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
-
-TestingSessionLocal = async_sessionmaker(
-    engine, class_=AsyncSession, expire_on_commit=False
-)
-
-
-async def override_get_db():
-    async with TestingSessionLocal() as session:
-        try:
-            yield session
-            await session.commit()
-        except Exception:
-            await session.rollback()
-            raise
-
-
-app.dependency_overrides[get_db] = override_get_db
-
-
-@pytest.fixture(autouse=True)
-async def setup_database():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    yield
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
 
 
 def get_customer_headers():
@@ -106,7 +69,7 @@ class TestStateTransitionRules:
         assert can_transition(TicketStatus.CLOSED, TicketStatus.IN_PROGRESS) is False
         assert can_transition(TicketStatus.CLOSED, TicketStatus.RESOLVED) is False
 
-    def test_same_state_is_allowed(self):
+    def test_same_state_in_state_transitions(self):
         assert can_transition(TicketStatus.OPEN, TicketStatus.OPEN) is True
         assert can_transition(TicketStatus.IN_PROGRESS, TicketStatus.IN_PROGRESS) is True
         assert can_transition(TicketStatus.RESOLVED, TicketStatus.RESOLVED) is True
@@ -139,131 +102,124 @@ class TestRoleBasedTransitions:
 class TestStateMachineService:
 
     @pytest.mark.asyncio
-    async def test_assign_agent_transitions_to_in_progress(self):
-        async with TestingSessionLocal() as db:
-            ticket = await create_test_ticket(db)
-            assert ticket.status == TicketStatus.OPEN
-            
-            state_machine = TicketStateMachine(db)
-            result = await state_machine.assign_agent(
-                ticket_id=ticket.id,
-                agent_id="agent_001",
-                actor_id="agent_001",
-                actor_role=UserRole.AGENT
-            )
-            
-            assert result.success is True
-            assert result.ticket.status == TicketStatus.IN_PROGRESS
-            assert result.ticket.assigned_agent_id == "agent_001"
+    async def test_assign_agent_transitions_to_in_progress(self, db_session: AsyncSession):
+        ticket = await create_test_ticket(db_session)
+        assert ticket.status == TicketStatus.OPEN
+        
+        state_machine = TicketStateMachine(db_session)
+        result = await state_machine.assign_agent(
+            ticket_id=ticket.id,
+            agent_id="agent_001",
+            actor_id="agent_001",
+            actor_role=UserRole.AGENT
+        )
+        
+        assert result.success is True
+        assert result.ticket.status == TicketStatus.IN_PROGRESS
+        assert result.ticket.assigned_agent_id == "agent_001"
 
     @pytest.mark.asyncio
-    async def test_resolve_from_in_progress(self):
-        async with TestingSessionLocal() as db:
-            ticket = await create_test_ticket(db)
-            ticket.status = TicketStatus.IN_PROGRESS
-            ticket.assigned_agent_id = "agent_001"
-            await db.flush()
-            
-            state_machine = TicketStateMachine(db)
-            result = await state_machine.resolve(
-                ticket_id=ticket.id,
-                actor_id="agent_001",
-                actor_role=UserRole.AGENT
-            )
-            
-            assert result.success is True
-            assert result.ticket.status == TicketStatus.RESOLVED
-            assert result.ticket.resolved_at is not None
+    async def test_resolve_from_in_progress(self, db_session: AsyncSession):
+        ticket = await create_test_ticket(db_session)
+        ticket.status = TicketStatus.IN_PROGRESS
+        ticket.assigned_agent_id = "agent_001"
+        await db_session.flush()
+        
+        state_machine = TicketStateMachine(db_session)
+        result = await state_machine.resolve(
+            ticket_id=ticket.id,
+            actor_id="agent_001",
+            actor_role=UserRole.AGENT
+        )
+        
+        assert result.success is True
+        assert result.ticket.status == TicketStatus.RESOLVED
+        assert result.ticket.resolved_at is not None
 
     @pytest.mark.asyncio
-    async def test_close_from_resolved(self):
-        async with TestingSessionLocal() as db:
-            ticket = await create_test_ticket(db)
-            ticket.status = TicketStatus.RESOLVED
-            await db.flush()
-            
-            state_machine = TicketStateMachine(db)
-            result = await state_machine.close(
-                ticket_id=ticket.id,
-                actor_id="agent_001",
-                actor_role=UserRole.AGENT
-            )
-            
-            assert result.success is True
-            assert result.ticket.status == TicketStatus.CLOSED
-            assert result.ticket.closed_at is not None
+    async def test_close_from_resolved(self, db_session: AsyncSession):
+        ticket = await create_test_ticket(db_session)
+        ticket.status = TicketStatus.RESOLVED
+        await db_session.flush()
+        
+        state_machine = TicketStateMachine(db_session)
+        result = await state_machine.close(
+            ticket_id=ticket.id,
+            actor_id="agent_001",
+            actor_role=UserRole.AGENT
+        )
+        
+        assert result.success is True
+        assert result.ticket.status == TicketStatus.CLOSED
+        assert result.ticket.closed_at is not None
 
     @pytest.mark.asyncio
-    async def test_reopen_from_resolved(self):
-        async with TestingSessionLocal() as db:
-            ticket = await create_test_ticket(db)
-            ticket.status = TicketStatus.RESOLVED
-            await db.flush()
-            
-            state_machine = TicketStateMachine(db)
-            result = await state_machine.reopen(
-                ticket_id=ticket.id,
-                actor_id="agent_001",
-                actor_role=UserRole.AGENT
-            )
-            
-            assert result.success is True
-            assert result.ticket.status == TicketStatus.IN_PROGRESS
+    async def test_reopen_from_resolved(self, db_session: AsyncSession):
+        ticket = await create_test_ticket(db_session)
+        ticket.status = TicketStatus.RESOLVED
+        await db_session.flush()
+        
+        state_machine = TicketStateMachine(db_session)
+        result = await state_machine.reopen(
+            ticket_id=ticket.id,
+            actor_id="agent_001",
+            actor_role=UserRole.AGENT
+        )
+        
+        assert result.success is True
+        assert result.ticket.status == TicketStatus.IN_PROGRESS
 
     @pytest.mark.asyncio
-    async def test_invalid_transition_fails(self):
-        async with TestingSessionLocal() as db:
-            ticket = await create_test_ticket(db)
-            assert ticket.status == TicketStatus.OPEN
-            
-            state_machine = TicketStateMachine(db)
-            result = await state_machine.resolve(
-                ticket_id=ticket.id,
-                actor_id="agent_001",
-                actor_role=UserRole.AGENT
-            )
-            
-            assert result.success is False
-            assert "Invalid state transition" in result.error
-            assert ticket.status == TicketStatus.OPEN
+    async def test_invalid_transition_fails(self, db_session: AsyncSession):
+        ticket = await create_test_ticket(db_session)
+        assert ticket.status == TicketStatus.OPEN
+        
+        state_machine = TicketStateMachine(db_session)
+        result = await state_machine.resolve(
+            ticket_id=ticket.id,
+            actor_id="agent_001",
+            actor_role=UserRole.AGENT
+        )
+        
+        assert result.success is False
+        assert "Invalid state transition" in result.error
+        assert ticket.status == TicketStatus.OPEN
 
     @pytest.mark.asyncio
-    async def test_customer_cannot_resolve_ticket(self):
-        async with TestingSessionLocal() as db:
-            ticket = await create_test_ticket(db)
-            ticket.status = TicketStatus.IN_PROGRESS
-            await db.flush()
-            
-            state_machine = TicketStateMachine(db)
-            result = await state_machine.resolve(
-                ticket_id=ticket.id,
-                actor_id="customer_001",
-                actor_role=UserRole.CUSTOMER
-            )
-            
-            assert result.success is False
-            assert "not allowed" in result.error
+    async def test_customer_cannot_resolve_ticket(self, db_session: AsyncSession):
+        ticket = await create_test_ticket(db_session)
+        ticket.status = TicketStatus.IN_PROGRESS
+        await db_session.flush()
+        
+        state_machine = TicketStateMachine(db_session)
+        result = await state_machine.resolve(
+            ticket_id=ticket.id,
+            actor_id="customer_001",
+            actor_role=UserRole.CUSTOMER
+        )
+        
+        assert result.success is False
+        assert "not allowed" in result.error
 
     @pytest.mark.asyncio
-    async def test_transition_record_created(self):
-        async with TestingSessionLocal() as db:
-            ticket = await create_test_ticket(db)
-            
-            state_machine = TicketStateMachine(db)
-            result = await state_machine.assign_agent(
-                ticket_id=ticket.id,
-                agent_id="agent_001",
-                actor_id="agent_001",
-                actor_role=UserRole.AGENT,
-                reason="Assigning to myself"
-            )
-            
-            assert result.success is True
-            assert result.transition is not None
-            assert result.transition.from_status == TicketStatus.OPEN
-            assert result.transition.to_status == TicketStatus.IN_PROGRESS
-            assert result.transition.actor_id == "agent_001"
-            assert result.transition.reason == "Assigning to myself"
+    async def test_transition_record_created(self, db_session: AsyncSession):
+        ticket = await create_test_ticket(db_session)
+        
+        state_machine = TicketStateMachine(db_session)
+        result = await state_machine.assign_agent(
+            ticket_id=ticket.id,
+            agent_id="agent_001",
+            actor_id="agent_001",
+            actor_role=UserRole.AGENT,
+            reason="Assigning to myself"
+        )
+        
+        assert result.success is True
+        assert result.transition is not None
+        assert result.transition.from_status == TicketStatus.OPEN
+        assert result.transition.to_status == TicketStatus.IN_PROGRESS
+        assert result.transition.actor_id == "agent_001"
+        assert result.transition.reason == "Assigning to myself"
 
 
 class TestTicketAPI:

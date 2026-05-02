@@ -63,7 +63,7 @@ class TicketTransitionResponse(BaseModel):
     actor_id: str
     actor_role: str
     reason: Optional[str] = None
-    metadata_: Optional[Dict[str, Any]] = Field(None, alias="metadata")
+    metadata: Optional[Dict[str, Any]] = Field(None, alias="metadata_")
     created_at: datetime
 
 
